@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Simple Task Manager</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <h1>Task Manager</h1>
+
+    <h3>Add New Task</h3>
+    <input type="text" id="title" placeholder="Title" required />
+    <input type="text" id="description" placeholder="Description" />
+    <button onclick="addTask()">Add Task</button>
+
+    <h3>Tasks</h3>
+    <select id="filterStatus" onchange="fetchTasks()">
+      <option value="">All</option>
+      <option value="pending">Pending</option>
+      <option value="in-progress">In-Progress</option>
+      <option value="completed">Completed</option>
+    </select>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Title</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tasksTable"></tbody>
+    </table>
+
+    <script>
+      const apiUrl = "http://localhost:3000/api/tasks";
+
+      // Fetch and display tasks
+      async function fetchTasks() {
+        const filter = document.getElementById("filterStatus").value;
+        let tasks = await (await fetch(apiUrl)).json();
+        if (filter) {
+          tasks = tasks.filter((t) => t.status === filter);
+        }
+
+        const tbody = document.getElementById("tasksTable");
+        tbody.innerHTML = "";
+        tasks.forEach((task) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+          <td>${task.id}</td>
+          <td contenteditable="true" onblur="updateTask(${
+            task.id
+          }, 'title', this.innerText)">${task.title}</td>
+          <td contenteditable="true" onblur="updateTask(${
+            task.id
+          }, 'description', this.innerText)">${task.description}</td>
+          <td>
+            <select onchange="updateTask(${task.id}, 'status', this.value)">
+              <option value="pending" ${
+                task.status === "pending" ? "selected" : ""
+              }>Pending</option>
+              <option value="in-progress" ${
+                task.status === "in-progress" ? "selected" : ""
+              }>In-Progress</option>
+              <option value="completed" ${
+                task.status === "completed" ? "selected" : ""
+              }>Completed</option>
+            </select>
+          </td>
+          <td><button onclick="deleteTask(${task.id})">Delete</button></td>
+        `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Add new task
+      async function addTask() {
+        const title = document.getElementById("title").value;
+        const description = document.getElementById("description").value;
+
+        if (!title) {
+          alert("Title is required");
+          return;
+        }
+
+        await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, description }),
+        });
+
+        document.getElementById("title").value = "";
+        document.getElementById("description").value = "";
+        fetchTasks();
+      }
+
+      // Update task
+      async function updateTask(id, field, value) {
+        await fetch(`${apiUrl}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ [field]: value }),
+        });
+        fetchTasks();
+      }
+
+      // Delete task
+      async function deleteTask(id) {
+        await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
+        fetchTasks();
+      }
+
+      // Initial fetch
+      fetchTasks();
+    </script>
+  </body>
+</html>
